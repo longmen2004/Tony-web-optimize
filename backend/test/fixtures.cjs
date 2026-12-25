@@ -59,7 +59,27 @@ const validParams = {
   StartJointCalibration: [], PreviewJointPulse: ["left_ankle_roll", 500], SaveJointReference: ["left_ankle_roll", 500],
   TestJointDirection: ["left_ankle_roll", 10], SaveJointDirection: ["left_ankle_roll", 1], FinishJointCalibration: [true, 3000],
   StartStandPitchCalibration: [], MeasureStandPitch: [], PreviewStandPitchCorrection: [3000],
-  SaveStandPitchCalibration: [], CancelStandPitchCalibration: []
+  SaveStandPitchCalibration: [], CancelStandPitchCalibration: [],
+  // Optimization workspace (6 tabs: Walk & Balance, Arm Balance, Turn Tuning, IK & Recovery, Geometry & Safety, Run Logs).
+  GetMotionConfigStatus: [], GetContinuousProfiles: [],
+  GetWalkSettings: [], SetWalkSettings: [{ com_shift_duration_s: 0.42, lift_height_mm: 20, step_length_mm: null }], ResetWalkSettings: [],
+  WalkForward: [200], WalkBackward: [200], WalkLeft: [150], WalkRight: [150],
+  GetRobotGeometryConfig: [], ValidateRobotGeometryConfig: [{ gait: { zmp_ratio_limit: 0.85 } }],
+  SetRobotGeometryConfig: [{ gait: { zmp_ratio_limit: 0.85 } }, { tag: "tile", reason: "tune" }],
+  ListRobotGeometryBackups: [], RestoreRobotGeometryBackup: ["robot_geometry_20261224.json"],
+  GetArmBalanceConfig: [], ValidateArmBalanceConfig: [{ enabled: false, base_abduction_deg: 12 }],
+  PreviewArmBalancePose: [{ enabled: false, base_abduction_deg: 12 }, "left_swing", 800],
+  SetArmBalanceConfig: [{ enabled: true, base_abduction_deg: 12 }, { allow_unverified_enable: true, tag: "arm_v1" }],
+  ListArmBalanceBackups: [], RestoreArmBalanceBackup: ["arm_balance_20261224.json"],
+  GetAHRSData: [], ResetAHRS: [], TurnByAngle: [45],
+  GetMeasuredPoses: [],
+  RecordMeasuredPose: [{ name: "left_stand", side: "left", requested_target_mm: [0, 0, -175], measured_target_mm: [0.5, -0.2, -174.5], servo_ticks: { 1: 500 }, measurement_tolerance_mm: 2.0, notes: "ok" }],
+  LeftFootTarget: [0, 0, -175], RightFootTarget: [0, 0, -175], ExecuteFootTargets: [[0, 0, -175], [0, 0, -175]],
+  GetParameterizedRecoveryStatus: [], TestStandUpRecovery: ["front", true],
+  GetStandReferenceStatus: [], GetServoSafetyConfig: [],
+  SetServoSafetyLimits: [{ joints: { left_ankle_pitch: { offset_ticks: 2, safe_min_tick: null, safe_max_tick: null } } }, { reason: "trim" }],
+  ListCalibrationBackups: [30], RestoreCalibrationBackup: ["calibration_20261224"],
+  ListMotionLogs: ["turn", 5], GetMotionLogSummary: ["turn_pivot_pos90.summary.json"], GetMotionLogCsv: ["turn_pivot_pos90.summary.json", 1000]
 };
 
 module.exports = { robot, hardware, validParams };

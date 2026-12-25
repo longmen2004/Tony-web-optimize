@@ -6,9 +6,10 @@ import { actions } from './pages/actions.mjs';
 import { vision } from './pages/vision.mjs';
 import { settings } from './pages/settings.mjs';
 import { status } from './pages/status.mjs';
+import { optimization } from './pages/optimization.mjs';
 
 // Sensors moved into Settings → IMU Calibration (components/imu-calibration.mjs).
-export const renderers = { overview, control, actions, vision, status, settings };
+export const renderers = { overview, control, actions, vision, status, settings, optimization };
 
 // Keep existing imports working while the shared components live in their own files.
 export { activityList } from './components/activity-list.mjs';

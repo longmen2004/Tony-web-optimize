@@ -3,6 +3,7 @@ import { CALIBRATION_POSES, ACTIVE_STATES, poseTolerance } from './components/im
 import { sixPoseFit } from './components/imu-validation.mjs';
 import { createDemoRecovery } from './demo-recovery.mjs';
 import { createDemoTiming } from './demo-timing.mjs';
+import { createDemoOptimization } from './demo-optimization.mjs';
 
 export function createDemo() {
   const base = [500, 388, 500, 594, 500, 575, 800, 725, 500, 612, 500, 406, 500, 425, 200, 275];
@@ -26,6 +27,8 @@ export function createDemo() {
   const recovery = createDemoRecovery({ autoEnabled: () => enabled, mode1Running: () => mode === 1 && started, onDeclined: () => { started = false; } });
   // Demo durations, joystick timing, board connection and servo status (demo-timing.mjs).
   const timingSim = createDemoTiming({ mode1Started: () => mode === 1 && started, positions: () => positions });
+  // Demo Optimization workspace RPCs (demo-optimization.mjs).
+  const optSim = createDemoOptimization();
   let jobCount = 0, sampleTimer = null;
   // Demo raw accelerometer: as if someone placed the robot exactly as the page shows
   // (showPose), else for the next uncaptured position, else standing upright (x_pos).
@@ -90,6 +93,7 @@ export function createDemo() {
     restartProgram() { timingSim.restartProgram(); },
     async command(method, params = []) {
       await new Promise(resolve => setTimeout(resolve, 180));
+      if (optSim.handles(method)) return optSim.command(method, params);
       switch (method) {
         case 'GetHardwareConfig': return structuredClone(hardware);
         case 'GetServoCount': return { servo_count: hardware.servo_count };

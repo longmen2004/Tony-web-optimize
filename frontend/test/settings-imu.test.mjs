@@ -27,7 +27,7 @@ test('addresses map to pages and Settings tabs; old /sensors opens IMU Calibrati
   assert.equal(pathFor('settings', 'general'), '/settings');
   assert.equal(pathFor('settings', 'unknown'), '/settings');
   assert.equal(pathFor('actions'), '/actions');
-  assert.deepEqual(pages.map(p => p.id), ['control', 'actions', 'vision', 'status', 'settings']);
+  assert.deepEqual(pages.map(p => p.id), ['control', 'actions', 'vision', 'status', 'settings', 'optimization']);
   assert.deepEqual(settingsTabs.map(t => t.label), ['Connection', 'Board connection', 'Camera', 'IMU Calibration', 'Joint Calibration', 'Stand Pitch Calibration', 'Servo Setup']);
   assert.deepEqual(routeFromPath('/settings/board-connection'), { page: 'settings', tab: 'board' });
   assert.deepEqual(routeFromPath('/settings/camera'), { page: 'settings', tab: 'camera' });

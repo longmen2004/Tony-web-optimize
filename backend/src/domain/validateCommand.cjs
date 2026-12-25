@@ -32,6 +32,90 @@ function component(value, name) {
   string(value, name);
   check(/^[A-Za-z0-9_-]+$/.test(value), name + " can contain letters, numbers, underscores and hyphens");
 }
+function safeFilename(value, name = "filename") {
+  string(value, name, 256);
+  check(!value.includes("/") && !value.includes("\\") && !value.includes("..") && !value.startsWith("."),
+    name + " must be a safe file or backup name without path separators");
+}
+function xyzArray(value, name) {
+  check(Array.isArray(value) && value.length === 3, name + " must be [x, y, z]");
+  value.forEach((coord, i) => number(coord, `${name}[${i}]`, -1000, 1000));
+}
+function validateSaveOptions(value, allowedExtras = []) {
+  object(value, "options");
+  const allowed = new Set(["tag", "reason", ...allowedExtras]);
+  for (const [key, item] of Object.entries(value)) {
+    check(allowed.has(key), "Unknown option: " + key);
+    if (key === "tag") {
+      if (item !== null && item !== undefined) string(item, "options.tag", 128, true);
+    } else if (key === "reason") {
+      if (item !== null && item !== undefined) string(item, "options.reason", 256, true);
+    } else if (key === "allow_physical_edit" || key === "allow_unverified_enable") {
+      check(typeof item === "boolean", `options.${key} must be boolean`);
+    }
+  }
+}
+function validateWalkSettingsParams(params) {
+  check(params.length >= 1 && params.length <= 3, "SetWalkSettings expects a settings object or 3 positional values");
+  if (params.length === 1 || (params.length === 2 && params[0] && typeof params[0] === "object" && !Array.isArray(params[0]))) {
+    const settings = params[0];
+    object(settings, "settings");
+    const allowed = ["com_shift_duration_s", "lift_height_mm", "step_length_mm"];
+    const keys = Object.keys(settings);
+    check(keys.length > 0 && keys.every(k => allowed.includes(k)), "settings accepts only com_shift_duration_s, lift_height_mm, step_length_mm");
+    if (Object.hasOwn(settings, "com_shift_duration_s") && settings.com_shift_duration_s !== null) {
+      number(settings.com_shift_duration_s, "com_shift_duration_s", 0.01, 10);
+    }
+    if (Object.hasOwn(settings, "lift_height_mm") && settings.lift_height_mm !== null) {
+      number(settings.lift_height_mm, "lift_height_mm", 0, 200);
+    }
+    if (Object.hasOwn(settings, "step_length_mm") && settings.step_length_mm !== null) {
+      number(settings.step_length_mm, "step_length_mm", 0, 300);
+    }
+    if (params.length === 2) validateSaveOptions(params[1]);
+    return;
+  }
+  check(params.length === 3, "Positional SetWalkSettings requires [com_shift_duration_s, lift_height_mm, step_length_mm]");
+  if (params[0] !== null) number(params[0], "com_shift_duration_s", 0.01, 10);
+  if (params[1] !== null) number(params[1], "lift_height_mm", 0, 200);
+  if (params[2] !== null) number(params[2], "step_length_mm", 0, 300);
+}
+function validateFootTargetParams(params, name) {
+  if (params.length >= 1 && Array.isArray(params[0])) {
+    check(params.length <= 2, name + " accepts [x, y, z] and optional duration_ms");
+    xyzArray(params[0], name);
+    if (params.length === 2 && params[1] !== null) integer(params[1], "duration_ms", 50, 30000);
+    return;
+  }
+  check(params.length === 3 || params.length === 4, name + " requires [x, y, z] (with optional duration_ms)");
+  xyzArray(params.slice(0, 3), name);
+  if (params.length === 4 && params[3] !== null) integer(params[3], "duration_ms", 50, 30000);
+}
+function validateServoSafetyPayload(payload) {
+  object(payload, "payload");
+  object(payload.joints, "payload.joints");
+  const entries = Object.entries(payload.joints);
+  check(entries.length > 0 && entries.length <= 32, "payload.joints must contain 1 to 32 joint updates");
+  for (const [jointKey, cfg] of entries) {
+    string(jointKey, "joint key", 64);
+    object(cfg, "joints." + jointKey);
+    const allowed = ["offset_ticks", "safe_min_tick", "safe_max_tick"];
+    const keys = Object.keys(cfg);
+    check(keys.length > 0 && keys.every(k => allowed.includes(k)), "joints." + jointKey + " accepts only offset_ticks, safe_min_tick, safe_max_tick");
+    if (Object.hasOwn(cfg, "offset_ticks") && cfg.offset_ticks !== null) {
+      integer(cfg.offset_ticks, `joints.${jointKey}.offset_ticks`, -500, 500);
+    }
+    if (Object.hasOwn(cfg, "safe_min_tick") && cfg.safe_min_tick !== null) {
+      integer(cfg.safe_min_tick, `joints.${jointKey}.safe_min_tick`, 0, 1000);
+    }
+    if (Object.hasOwn(cfg, "safe_max_tick") && cfg.safe_max_tick !== null) {
+      integer(cfg.safe_max_tick, `joints.${jointKey}.safe_max_tick`, 0, 1000);
+    }
+    if (typeof cfg.safe_min_tick === "number" && typeof cfg.safe_max_tick === "number") {
+      check(cfg.safe_min_tick < cfg.safe_max_tick, `joints.${jointKey}.safe_min_tick must be less than safe_max_tick`);
+    }
+  }
+}
 
 const SERVO_BOARDS = {
   "hiwonder-bus-servo-controller": ["usb", "gpio"],
@@ -446,6 +530,98 @@ function validateCommand(method, input = [], hardware) {
       break;
     case "PreviewStandPitchCorrection":
       integer(first, "durationMs", 100, 30000);
+      break;
+    // ---- Optimization workspace commands ----
+    case "SetWalkSettings":
+      validateWalkSettingsParams(params);
+      break;
+    case "WalkForward":
+    case "WalkBackward":
+    case "WalkLeft":
+    case "WalkRight":
+      number(first, "distance_mm", 1, 10000);
+      break;
+    case "ValidateRobotGeometryConfig":
+    case "ValidateArmBalanceConfig":
+      object(first, "payload");
+      break;
+    case "SetRobotGeometryConfig":
+      object(first, "payload");
+      validateSaveOptions(second, ["allow_physical_edit"]);
+      break;
+    case "SetArmBalanceConfig":
+      object(first, "payload");
+      validateSaveOptions(second, ["allow_unverified_enable"]);
+      break;
+    case "PreviewArmBalancePose":
+      object(first, "payload");
+      oneOf(second, ["stand", "base", "left_swing", "right_swing"], "sample_state");
+      integer(params[2], "duration_ms", 100, 10000);
+      break;
+    case "RestoreRobotGeometryBackup":
+    case "RestoreArmBalanceBackup":
+    case "RestoreCalibrationBackup":
+      safeFilename(first, "backup_name");
+      break;
+    case "TurnByAngle":
+      number(first, "angle_deg", -360, 360);
+      check(first !== 0, "angle_deg must be non-zero");
+      break;
+    case "RecordMeasuredPose": {
+      object(first, "payload");
+      string(first.name, "name", 128);
+      oneOf(first.side, ["left", "right"], "side");
+      xyzArray(first.requested_target_mm, "requested_target_mm");
+      xyzArray(first.measured_target_mm, "measured_target_mm");
+      if (first.servo_ticks !== undefined && first.servo_ticks !== null) {
+        object(first.servo_ticks, "servo_ticks");
+        for (const [id, tick] of Object.entries(first.servo_ticks)) {
+          check(/^[1-9][0-9]{0,2}$/.test(id) && Number(id) <= 253, "servo_ticks keys must be bus IDs 1..253");
+          integer(tick, "servo_ticks[" + id + "]", 0, 1000);
+        }
+      }
+      if (first.measurement_tolerance_mm !== undefined && first.measurement_tolerance_mm !== null) {
+        number(first.measurement_tolerance_mm, "measurement_tolerance_mm", 0.01, 100);
+      }
+      if (first.notes !== undefined && first.notes !== null) {
+        string(first.notes, "notes", 512, true);
+      }
+      break;
+    }
+    case "LeftFootTarget":
+      validateFootTargetParams(params, "LeftFootTarget");
+      break;
+    case "RightFootTarget":
+      validateFootTargetParams(params, "RightFootTarget");
+      break;
+    case "ExecuteFootTargets":
+      check(first !== null || second !== null, "At least one foot target is required");
+      if (first !== null) xyzArray(first, "left_target");
+      if (second !== null) xyzArray(second, "right_target");
+      if (params[2] === null) params.length = 2;
+      else integer(params[2], "duration_ms", 50, 30000);
+      break;
+    case "TestStandUpRecovery":
+      oneOf(first, ["front", "back"], "pose");
+      check(second === true, "confirm must be true before running stand-up recovery");
+      break;
+    case "SetServoSafetyLimits":
+      validateServoSafetyPayload(first);
+      validateSaveOptions(second);
+      break;
+    case "ListCalibrationBackups":
+      integer(first, "limit", 1, 200);
+      break;
+    case "ListMotionLogs":
+      if (first !== null) oneOf(first, ["all", "walk", "turn", "continuous"], "log_type");
+      integer(second, "limit", 1, 500);
+      break;
+    case "GetMotionLogSummary":
+      safeFilename(first, "filename");
+      break;
+    case "GetMotionLogCsv":
+      safeFilename(first, "filename");
+      integer(second, "max_rows", 1, 10000);
       break;
     case "SetAPIKey":
     case "SetLLMKey":

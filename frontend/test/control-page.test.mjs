@@ -74,11 +74,11 @@ test('only reliably supported mode settings are offered', () => {
   for (const id of [3, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18]) assert.ok(!control(pageState({ robotMode: id })).includes('<input'), `mode ${id} should have no settings`);
 });
 
-test('Control page removes AUTO stand up and Reboot bar', () => {
+test('Control page removes global AUTO/Reboot bar and renders inline Auto stand-up toggle in Mode 1', () => {
   const html = control(pageState({ recovery: { enabled: true } }));
   assert.ok(!html.includes('data-op="confirm-auto"'));
   assert.ok(!html.includes('data-op="confirm-reboot"'));
-  assert.ok(!html.includes('id="auto-standup"'));
+  assert.match(html, /id="auto-standup"[^>]*checked/);
 });
 
 // ---------- Mode controller ----------
@@ -287,7 +287,7 @@ test('custom keybinds: add, reject reserved keys, find by code, remove, and rend
   assert.equal(findKeybindByCode(afterRemove, 'Digit1'), null);
 
   const gp = control(pageState({ controlMethod: 'gamepad', controlRunning: true, carryMode: { enabled: true } }));
-  assert.ok(gp.includes('data-op="carry-keep-up"') && gp.includes('data-op="carry-keep-down"') && gp.includes('data-op="kick-left-shot"') && gp.includes('data-op="kick-right-shot"'));
+  assert.ok(gp.includes('Gamepad Controls') && gp.includes('gp-ds-svg') && gp.includes('Carry ON') && gp.includes('data-op="gp-bind-add"'));
   assert.ok(!gp.includes('style="'), 'strict CSP: no inline style attributes');
 });
 

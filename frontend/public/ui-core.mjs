@@ -3,9 +3,10 @@ export const pages = [
   { id: 'actions', path: '/actions', title: 'Actions', eyebrow: 'OPERATE', icon: 'play' },
   { id: 'vision', path: '/vision', title: 'Vision', eyebrow: 'OPERATE', icon: 'eye' },
   { id: 'status', path: '/status', title: 'Diagnostics', eyebrow: 'MAINTAIN', icon: 'activity' },
-  { id: 'settings', path: '/settings', title: 'Settings', eyebrow: 'MAINTAIN', icon: 'sliders' }
+  { id: 'settings', path: '/settings', title: 'Settings', eyebrow: 'MAINTAIN', icon: 'sliders' },
+  { id: 'optimization', path: '/optimization', title: 'Optimization', eyebrow: 'ADVANCED', icon: 'bolt' }
 ];
-// Sidebar navigation: ROBOT (Control, Actions, Vision), SYSTEM (Connection, Camera), ADVANCED (Board & Servos, Calibration).
+// Sidebar navigation: ROBOT (Control, Actions, Vision), SYSTEM (Connection, Camera), ADVANCED (Board & Servos, Calibration, Optimization).
 export const navGroups = [
   { label: 'ROBOT', items: [
     { page: 'control', label: 'Control', icon: 'gamepad' },
@@ -18,13 +19,14 @@ export const navGroups = [
   ] },
   { label: 'ADVANCED', items: [
     { page: 'settings', tab: 'board', tabs: ['board', 'servo-setup'], label: 'Board & Servos', icon: 'chip' },
-    { page: 'settings', tab: 'imu', tabs: ['imu', 'joint-calibration', 'stand-pitch'], label: 'Calibration', icon: 'sliders' }
+    { page: 'settings', tab: 'imu', tabs: ['imu', 'joint-calibration', 'stand-pitch'], label: 'Calibration', icon: 'sliders' },
+    { page: 'optimization', tab: 'walk-balance', tabs: ['walk-balance', 'arm-balance', 'turn-tuning', 'ik-recovery', 'geometry-safety', 'run-logs'], label: 'Optimization', icon: 'bolt' }
   ] }
 ];
-const tabAttribute = { settings: 'data-settings-tab', status: 'data-status-tab', actions: 'data-actions-tab' };
-// Sidebar HTML for the current { page, settingsTab, statusTab, actionsTab }.
+const tabAttribute = { settings: 'data-settings-tab', status: 'data-status-tab', actions: 'data-actions-tab', optimization: 'data-opt-tab' };
+// Sidebar HTML for the current { page, settingsTab, statusTab, actionsTab, optimizationTab }.
 export function navHtml(state) {
-  const tabOf = page => page === 'settings' ? state.settingsTab || 'general' : page === 'status' ? state.statusTab || 'positions' : page === 'actions' ? state.actionsTab || 'library' : null;
+  const tabOf = page => page === 'settings' ? state.settingsTab || 'general' : page === 'status' ? state.statusTab || 'positions' : page === 'actions' ? state.actionsTab || 'library' : page === 'optimization' ? state.optimizationTab || 'walk-balance' : null;
   return navGroups.map(group => `<div class="nav-group"><span class="nav-group-label">${esc(group.label)}</span>${group.items.map(item => {
     const active = state.page === item.page && (item.tabs ? item.tabs.includes(tabOf(item.page)) : (!item.tab || item.tab === tabOf(item.page)));
     const tab = item.tab ? ` ${tabAttribute[item.page]}="${item.tab}"` : '';
@@ -67,7 +69,13 @@ const paths = {
   gamepad: '<path d="M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4Z"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 11h.01"/>',
   power: '<path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
-  volume: '<path d="M3 9v6h4l5 4V5L7 9Zm13-2a7 7 0 0 1 0 10m3-13a11 11 0 0 1 0 16"/>'
+  volume: '<path d="M3 9v6h4l5 4V5L7 9Zm13-2a7 7 0 0 1 0 10m3-13a11 11 0 0 1 0 16"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.6"/>',
+  chart: '<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>',
+  warning: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/>'
 };
 export function icon(name, className = '') { return `<svg class="icon ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.chip}</svg>`; }
 export function esc(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -93,6 +101,15 @@ export const actionsTabs = [
   { id: 'library', path: '/actions', title: 'Action library', label: 'Library' },
   { id: 'pose-designer', path: '/actions/pose-designer', title: 'Pose Designer', label: 'Pose Designer' }
 ];
+// Optimization has six horizontal tabs under ADVANCED -> Optimization.
+export const optimizationTabs = [
+  { id: 'walk-balance', path: '/optimization', title: 'Walk & Balance', label: 'Walk & Balance' },
+  { id: 'arm-balance', path: '/optimization/arm-balance', title: 'Arm Balance', label: 'Arm Balance' },
+  { id: 'turn-tuning', path: '/optimization/turn-tuning', title: 'Turn Tuning', label: 'Turn Tuning' },
+  { id: 'ik-recovery', path: '/optimization/ik-recovery', title: 'IK & Recovery', label: 'IK & Recovery' },
+  { id: 'geometry-safety', path: '/optimization/geometry-safety', title: 'Geometry & Safety', label: 'Geometry & Safety' },
+  { id: 'run-logs', path: '/optimization/run-logs', title: 'Run Logs', label: 'Run Logs' }
+];
 // Old addresses that still work. /sensors -> IMU Calibration; /status/set-id -> Servo Setup; /status/servo-count -> Board connection.
 const legacyPaths = {
   '/': { page: 'control' }, '/overview': { page: 'control' },
@@ -100,7 +117,8 @@ const legacyPaths = {
   '/motion.html': { page: 'actions' }, '/controls.html': { page: 'control' },
   '/sensors': { page: 'settings', tab: 'imu' },
   '/status/set-id': { page: 'settings', tab: 'servo-setup' },
-  '/status/servo-count': { page: 'settings', tab: 'board' }
+  '/status/servo-count': { page: 'settings', tab: 'board' },
+  '/optimization/walk-balance': { page: 'optimization', tab: 'walk-balance' }
 };
 // Browser address -> { page, tab }. Unknown addresses open Control.
 export function routeFromPath(pathname) {
@@ -109,18 +127,21 @@ export function routeFromPath(pathname) {
   if (tab) return { page: 'settings', tab: tab.id };
   const statusTab = statusTabs.find(t => t.path === path);
   if (statusTab) return { page: 'status', tab: statusTab.id };
+  const optTab = optimizationTabs.find(t => t.path === path);
+  if (optTab) return { page: 'optimization', tab: optTab.id };
   if (path === '/actions/pose-designer') return { page: 'actions', tab: 'pose-designer' };
   const page = pages.find(p => p.path === path);
-  if (page) return { page: page.id, tab: page.id === 'settings' ? 'general' : null };
+  if (page) return { page: page.id, tab: page.id === 'settings' ? 'general' : page.id === 'optimization' ? 'walk-balance' : null };
   const legacy = legacyPaths[path];
   if (legacy) return { page: legacy.page, tab: legacy.tab || (legacy.page === 'settings' ? 'general' : null) };
   return { page: 'control', tab: null };
 }
-// The current address for a page (and Settings tab).
+// The current address for a page (and Settings / Optimization tab).
 export function pathFor(page, tab) {
   if (page === 'settings') return (settingsTabs.find(t => t.id === tab) || settingsTabs[0]).path;
   if (page === 'status') return (statusTabs.find(t => t.id === tab) || statusTabs[0]).path;
   if (page === 'actions') return (actionsTabs.find(t => t.id === tab) || actionsTabs[0]).path;
+  if (page === 'optimization') return (optimizationTabs.find(t => t.id === tab) || optimizationTabs[0]).path;
   return pages.find(p => p.id === page)?.path || '/control';
 }
 export function pageFromPath(pathname) { return routeFromPath(pathname).page; }

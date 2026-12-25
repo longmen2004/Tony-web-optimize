@@ -15,11 +15,12 @@ const commands = {
   ...require("./system.cjs"),
   ...require("./actionDesigner.cjs"),
   ...require("./jointCalibration.cjs"),
-  ...require("./standPitchCalibration.cjs")
+  ...require("./standPitchCalibration.cjs"),
+  ...require("./optimization.cjs")
 };
 
 for (const [method, definition] of Object.entries(commands)) {
-  definition.readOnly = /^(Get|Have)/.test(method) || ["echo", "add", "NetWorkTest", "ListUserActions"].includes(method);
+  definition.readOnly = /^(Get|Have|List|Validate)/.test(method) || ["echo", "add", "NetWorkTest"].includes(method);
 }
 
 module.exports = commands;

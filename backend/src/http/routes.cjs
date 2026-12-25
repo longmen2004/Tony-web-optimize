@@ -61,6 +61,13 @@ function createRoutes({ config, repository, robotService, commandService, manual
     "/status/joint-test": ["index.html", "text/html; charset=utf-8"],
     "/status/set-id": ["index.html", "text/html; charset=utf-8"],
     "/status/servo-count": ["index.html", "text/html; charset=utf-8"],
+    "/optimization": ["index.html", "text/html; charset=utf-8"],
+    "/optimization/walk-balance": ["index.html", "text/html; charset=utf-8"],
+    "/optimization/arm-balance": ["index.html", "text/html; charset=utf-8"],
+    "/optimization/turn-tuning": ["index.html", "text/html; charset=utf-8"],
+    "/optimization/ik-recovery": ["index.html", "text/html; charset=utf-8"],
+    "/optimization/geometry-safety": ["index.html", "text/html; charset=utf-8"],
+    "/optimization/run-logs": ["index.html", "text/html; charset=utf-8"],
     "/Style.css": ["Style.css", "text/css; charset=utf-8"],
     "/pageStyle.css": ["Style.css", "text/css; charset=utf-8"],
     "/app.js": ["app.js", "text/javascript; charset=utf-8"],
@@ -69,10 +76,12 @@ function createRoutes({ config, repository, robotService, commandService, manual
     "/demo.mjs": ["demo.mjs", "text/javascript; charset=utf-8"],
     "/demo-recovery.mjs": ["demo-recovery.mjs", "text/javascript; charset=utf-8"],
     "/demo-timing.mjs": ["demo-timing.mjs", "text/javascript; charset=utf-8"],
+    "/demo-optimization.mjs": ["demo-optimization.mjs", "text/javascript; charset=utf-8"],
     "/tokens.css": ["tokens.css", "text/css; charset=utf-8"],
     "/control.css": ["control.css", "text/css; charset=utf-8"],
     "/status.css": ["status.css", "text/css; charset=utf-8"],
     "/pose-designer.css": ["pose-designer.css", "text/css; charset=utf-8"],
+    "/optimization.css": ["optimization.css", "text/css; charset=utf-8"],
     "/studio.css": ["studio.css", "text/css; charset=utf-8"],
     "/mark.svg": ["mark.svg", "image/svg+xml"],
     "/robot-studio.svg": ["robot-studio.svg", "image/svg+xml"],
@@ -125,7 +134,13 @@ function createRoutes({ config, repository, robotService, commandService, manual
     // controls and the sidebar status line.
     'v2/bridge.mjs', 'v2/host.mjs', 'v2/http-client.mjs', 'v2/event-transport.mjs', 'v2/robot-store.mjs',
     'v2/session-controller.mjs', 'v2/session-preference.mjs',
-    'controls/global-stop.mjs', 'components/v2-status.mjs', 'components/api-session.mjs'
+    'controls/global-stop.mjs', 'components/v2-status.mjs', 'components/api-session.mjs',
+    // Optimization workspace (6 tabs: Walk & Balance, Arm Balance, Turn Tuning, IK & Recovery, Geometry & Safety, Run Logs).
+    'pages/optimization.mjs',
+    'controls/optimization-api.mjs', 'controls/optimization-state.mjs', 'controls/optimization-controller.mjs',
+    'components/opt-global-bar.mjs', 'components/opt-walk-balance.mjs', 'components/opt-arm-balance.mjs',
+    'components/opt-turn-tuning.mjs', 'components/opt-ik-recovery.mjs', 'components/opt-geometry-safety.mjs',
+    'components/opt-run-logs.mjs'
   ];
   for (const file of frontendModules) {
     assets['/' + file] = [file, 'text/javascript; charset=utf-8'];

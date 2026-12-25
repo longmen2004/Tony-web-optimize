@@ -92,7 +92,7 @@ test('list: one V2 GET returns the summaries the page normalizer reads', async (
   assert.equal(t.calls[0].init.headers.Authorization, 'Bearer ' + TOKEN);
   assert.equal(t.calls[0].init.body, undefined);
   assert.equal(t.v1.lists, 0);
-  assert.deepEqual(normalizeActionList(read.reply), [{ name: 'wave', frames: 2, modified: null }]);
+  assert.deepEqual(normalizeActionList(read.reply), [{ name: 'wave', frames: 2, durationMs: 1000, modified: null }]);
 });
 
 test('list: a failed or unreadable V2 GET falls back to exactly one V1 read, never retried', async () => {

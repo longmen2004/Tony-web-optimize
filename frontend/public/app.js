@@ -1,8 +1,10 @@
 // START HERE: index.html loads this file. It connects the page layouts to behavior.
 // Layouts are in pages/. Shared HTML is in components/ and shared/.
 // This first refactor keeps robot commands and event handlers together below.
-import { pages, navHtml, icon, esc, format, routeFromPath, pathFor, settingsTabs, statusTabs, actionsTabs, requestApi, readArray, moveParams, servoTargets, validRecord, actionPresets, safeCameraUrl, imuAxes, hasCommand } from './ui-core.mjs';
+import { pages, navHtml, icon, esc, format, routeFromPath, pathFor, settingsTabs, statusTabs, actionsTabs, optimizationTabs, requestApi, readArray, moveParams, servoTargets, validRecord, actionPresets, safeCameraUrl, imuAxes, hasCommand } from './ui-core.mjs';
 import { createDemo } from './demo.mjs';
+import { createOptimizationController } from './controls/optimization-controller.mjs';
+import { freshOptimizationState } from './controls/optimization-state.mjs';
 import { sixPoseCheck, canSaveCalibration } from './components/imu-validation.mjs';
 import { liveCheck, dotPercent, calibrationAccel, recordCalibrationStillness, capturedPoses, isSampling, nextStep, currentStep, jobState, jobError, ACTIVE_STATES } from './components/imu-calibration.mjs';
 import { freshJointCalibration, parseJointCalibrationStart, jointNameFor, LEG_JOINT_IDS } from './components/joint-calibration.mjs';
@@ -95,7 +97,9 @@ const state = {
   // Which page (and Settings tab) the address bar points to, e.g. /settings/imu-calibration.
   page: routeFromPath(location.pathname).page, settingsTab: routeFromPath(location.pathname).page === 'settings' ? routeFromPath(location.pathname).tab : 'general',
   statusTab: routeFromPath(location.pathname).page === 'status' ? routeFromPath(location.pathname).tab : 'positions',
-  actionsTab: routeFromPath(location.pathname).tab === 'pose-designer' ? 'pose-designer' : 'library', catalog: [], robots: [], robot: null, hardware: null,
+  actionsTab: routeFromPath(location.pathname).tab === 'pose-designer' ? 'pose-designer' : 'library',
+  optimizationTab: routeFromPath(location.pathname).page === 'optimization' ? routeFromPath(location.pathname).tab : 'walk-balance',
+  optimization: freshOptimizationState(), catalog: [], robots: [], robot: null, hardware: null,
   positions: [], imu: null, recovery: null, carryMode: null, demo: false, demoClient: null, gateway: false,
   busy: false, polling: false, epoch: 0, revision: 0, latency: null, latencyHistory: [], syncedAt: null,
   imuAngles: null, imuAnglesHistory: { roll: [], pitch: [], yaw: [] }, imuYaw: 0, imuYawAt: null,
@@ -504,6 +508,18 @@ const servoWorkspace = createServoWorkspace({
   confirm: request => poseConfirm(request),
   changed: () => { if (state.page === 'status' && ['positions', 'joint-test'].includes(state.statusTab) && !root.contains(document.activeElement?.closest?.('input:not([type=radio]),select,textarea'))) render(); }
 });
+const optimizationController = createOptimizationController({
+  state,
+  command,
+  active: () => active(),
+  render,
+  toast,
+  log,
+  openEditor,
+  closeEditor: () => { const dlg = $('#editor-dialog'); if (dlg?.open) dlg.close(); },
+  navigate,
+  root: () => root
+});
 const SERVO_WORKSPACE_LABELS = { 'servo-ws-apply': 'Move selected servos', 'servo-ws-release': 'Release servo torque', 'servo-ws-reset': 'Reset initial pose', 'servo-ws-assembly': 'Assembly pose' };
 const SERVO_WORKSPACE_TASKS = { 'servo-ws-apply': 'applyPulses', 'servo-ws-release': 'releaseTorque', 'servo-ws-reset': 'resetPose', 'servo-ws-assembly': 'assemblyPose' };
 // Same busy rules as runWrite (the page is busy, so the position readback pauses),
@@ -760,7 +776,12 @@ async function command(method, params = []) {
 const alwaysAvailable = ['stop', 'mode-stop', 'movement-stop', 'head-center',
   'recovery-continue', 'recovery-stay', 'recovery-refresh', 'recovery-notice-close',
   'recovery-popup-dismiss', 'demo-fall', // demo-fall only talks to the in-browser demo robot
-  'pose-stop', 'pose-stop-stand'];       // Pose Designer stops (a preview may still be running)
+  'pose-stop', 'pose-stop-stand',        // Pose Designer stops (a preview may still be running)
+  'opt-dismiss-error', 'opt-refresh-tab', 'opt-open-rollback', 'opt-rollback-tab',
+  'opt-rollback-refresh', 'opt-open-log', 'opt-tab5-backup-cat', 'opt-log-filter',
+  'opt-logs-refresh', 'opt-chart-mode', 'opt-turn-metric', 'opt-set-baseline',
+  'opt-set-candidate', 'opt-download-csv', 'opt-phys-unlock-prompt', 'opt-phys-lock',
+  'opt-ik-fill-planned'];
 function syncButtons() {
   root.querySelectorAll('button[data-op], button[type="submit"]').forEach(button => {
     const jobState = state.calibrationJob?.state || state.calibrationJob?.status;
@@ -782,11 +803,12 @@ function updateChrome() {
   // Settings → IMU Calibration has its own heading and browser-tab title.
   const tab = state.page === 'settings' && state.settingsTab !== 'general' ? settingsTabs.find(t => t.id === state.settingsTab)
     : state.page === 'status' && state.statusTab !== 'positions' ? statusTabs.find(t => t.id === state.statusTab)
+    : state.page === 'optimization' ? optimizationTabs.find(t => t.id === state.optimizationTab)
     : poseDesignerOpen() ? actionsTabs.find(t => t.id === 'pose-designer') : null;
-  const section = state.page === 'status' ? 'Diagnostics' : state.page === 'actions' ? 'Actions' : 'Settings';
+  const section = state.page === 'status' ? 'Diagnostics' : state.page === 'actions' ? 'Actions' : state.page === 'optimization' ? 'Optimization' : 'Settings';
   document.title = tab ? `${tab.title} · ${section} · RCSA Bot Studio` : `${page.title} · RCSA Bot Studio`;
-  $('#page-title').textContent = tab ? tab.title : page.title;
-  $('#page-eyebrow').textContent = state.page === 'settings' && tab ? 'MAINTAIN · SETTINGS' : state.page === 'status' && tab ? 'MAINTAIN · DIAGNOSTICS' : page.eyebrow;
+  $('#page-title').textContent = state.page === 'optimization' ? 'Optimization' : tab ? tab.title : page.title;
+  $('#page-eyebrow').textContent = state.page === 'settings' && tab ? 'MAINTAIN · SETTINGS' : state.page === 'status' && tab ? 'MAINTAIN · DIAGNOSTICS' : state.page === 'optimization' && tab ? `ADVANCED · ${tab.title.toUpperCase()}` : page.eyebrow;
   $('#navigation').innerHTML = navHtml(state);
   $('#connection-label').textContent = state.demo ? 'RCSA Bot · Demo' : state.robot ? `${state.robot.model} · ${state.robot.status === 'online' ? 'Online' : 'Offline'}` : 'Connect robot';
   $('#connection-dot').className = `status-dot ${state.demo ? 'demo' : active() ? 'online' : ''}`;
@@ -815,7 +837,7 @@ function updateChrome() {
   updateApiStatus();
   if ($('#sync-label')) $('#sync-label').textContent = state.syncedAt ? `${state.demo ? 'Demo updated' : 'Last received'} ${new Date(state.syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'Awaiting telemetry';
   $('#stop-button').disabled = !active();
-  $('#stop-button').hidden = state.page === 'control';
+  $('#stop-button').hidden = false;
 }
 // Mode 2 / Mode 4: size the marker layer to the visible picture (object-fit: contain letterbox).
 // The page's CSP (default-src 'self') ignores style="…" attributes in rendered HTML, so the
@@ -866,7 +888,8 @@ function render() {
   syncPoseReleasePoller(); // Pose Designer: live servo position readback while posing by hand in Release mode
   syncVisionLoops();       // Vision Studio: dry-run detection loop
   paintVisionCaptures();   // Vision Studio: paint captured thumbnails onto canvases (CSP-safe)
-  loadPageData();          // board connection / servo count / joystick timing, once per connection
+  optimizationController.syncPolling();
+  loadPageData();          // board connection / servo count / joystick timing / optimization, once per connection
   // Try once per connection when Control is opened. A failed camera can be retried
   // with Start camera; it must never block the rest of the controls indefinitely.
   if (state.page === 'control' && active() && !state.preview && !state.busy && !state.cameraAttempted) {
@@ -874,8 +897,8 @@ function render() {
     queueMicrotask(() => { if (state.page === 'control' && active()) perform('start-preview').catch(failure); });
   }
 }
-// The open tab of a page with tabs (Settings, Status, Actions & dance).
-function currentTab(page) { return page === 'status' ? state.statusTab : page === 'actions' ? state.actionsTab : state.settingsTab; }
+// The open tab of a page with tabs (Settings, Status, Actions & dance, Optimization).
+function currentTab(page) { return page === 'status' ? state.statusTab : page === 'actions' ? state.actionsTab : page === 'optimization' ? state.optimizationTab : state.settingsTab; }
 // Pick a page from views.mjs and update the browser URL.
 // Show a page. For Settings, `tab` is 'general' or 'imu' (IMU Calibration);
 // for Status it is 'positions', 'set-id' or 'servo-count'.
@@ -895,10 +918,12 @@ function navigate(id, push = true, tab = null) {
     }
   }
   if (id === 'actions') state.actionsTab = actionsTabs.some(t => t.id === tab) ? tab : 'library';
+  if (id === 'optimization') state.optimizationTab = optimizationTabs.some(t => t.id === tab) ? tab : 'walk-balance';
   const path = pathFor(id, currentTab(id));
   if (push && location.pathname !== path) history.pushState({}, '', path);
   render(); window.scrollTo({ top: 0, behavior: 'instant' });
   if (id === 'control' && entering && active()) { syncModeSession(); refreshCarryMode(); }
+  if (id === 'optimization' && active()) optimizationController.loadCurrentTab().catch(() => {});
 }
 async function refreshCarryMode() {
   if (!active()) return;
@@ -1160,6 +1185,7 @@ function updateApiStatus() {
 // One user action = one Stop: V2 hold when eligible (controls/global-stop.mjs), else the V1 requests below.
 const globalStop = createGlobalStop({ v2, v1Stop: v1StopAction, afterV2Stop: () => { stopHeartbeat(); state.modeOwned = false; } });
 async function stopAction() {
+  optimizationController.onStop();
   if (state.page==='control') return modeController.stop();
   const manualToken = activeActionToken || heldMovement.token;
   releaseMovement();
@@ -1179,6 +1205,7 @@ async function v1StopAction(manualToken) {
     return;
   }
   const methods = [['StopActionGroup', ['stopActionGroup']], ['StopBusServo', ['stopAction']]];
+  if (!state.demo && hasCommand(state.catalog, 'StopMovement', state.hardware)) methods.push(['StopMovement', []]);
   if (state.modeOwned) methods.push(['StopFunc', []]);
   // A Pose Designer preview / Play once requested from this tab.
   if (state.poseDesigner?.running && !state.demo && hasCommand(state.catalog, 'StopUserAction', state.hardware)) methods.push(['StopUserAction', []]);
@@ -1878,6 +1905,9 @@ function loadPageData() {
     && (state.demo || hasCommand(state.catalog, 'GetJoystickMovementTiming', state.hardware))) {
     loadJoystickTiming().finally(() => { if (state.page === 'control' && !state.busy) updateJoystickDom(); });
   }
+  if (state.page === 'optimization' && active() && state.optimization?.epoch !== state.epoch) {
+    queueMicrotask(() => optimizationController.loadCurrentTab().catch(() => {}));
+  }
 }
 // While the walking speed panel is shown, re-read saved vs applied durations every 2 s
 // so the "applied" column follows the joystick program. Read-only; never while typing.
@@ -1948,7 +1978,7 @@ async function registry() {
   } catch { state.gateway = false; updateChrome(); }
 }
 // The selected robot is no longer online: release inputs and forget live readings.
-function robotWentAway() { cameraChanged(); lineSelection.invalidate(); releaseMovement(); state.controlRunning = false; state.positions = []; state.imu = null; state.recovery = null; state.carryMode = null; stopHeartbeat(); state.modeOwned = false; recoveryMonitor.reset(); servoSetup.invalidate('The robot disconnected. Press Get Status again after reconnecting.'); servoPoller.reset(); }
+function robotWentAway() { cameraChanged(); lineSelection.invalidate(); releaseMovement(); optimizationController.onStop(); state.controlRunning = false; state.positions = []; state.imu = null; state.recovery = null; state.carryMode = null; stopHeartbeat(); state.modeOwned = false; recoveryMonitor.reset(); servoSetup.invalidate('The robot disconnected. Press Get Status again after reconnecting.'); servoPoller.reset(); }
 function renderRobotList() {
   $('#robot-list').innerHTML = state.robots.length ? state.robots.map(robot => `<button class="discovered-robot" data-select-robot="${esc(robot.id)}" ${robot.status !== 'online' ? 'disabled' : ''}><span class="robot-mini">${icon('servo')}</span><span><strong>${esc(robot.model)}</strong><small>${esc(robot.ip || robot.ips?.join(', ') || 'No current address')} · ${esc(robot.version || '')}</small><code>${esc(robot.id)}</code></span><span class="tag ${robot.status === 'online' ? 'green' : 'neutral'}">${esc(robot.status)}</span>${icon('arrow')}</button>`).join('') : `<div class="empty-state"><span class="empty-symbol">${icon('network')}</span><h3>Waiting for a first hello.</h3><p>Run discovery to find robots on your local network.</p></div>`;
 }
@@ -2015,6 +2045,7 @@ function resetRobotPages() {
   state.ballSelection = clearBallSelection(state.ballSelection); // keeps method/color, drops points
   lineSelection.invalidate(); // Mode 4: no line point or colour carries over to another robot
   poseDesigner.reset();       // config, torque and readings belong to the previous robot
+  optimizationController.reset();
 }
 function persistRecords() { localStorage.setItem('rcsa.studio.records', JSON.stringify(state.records)); }
 async function deleteLibraryRecord(id) {
@@ -2252,6 +2283,7 @@ async function toggleAutoStandUpNow(next) {
 
 // A page button's data-op attribute chooses an operation in this switch.
 async function perform(op, button) {
+  if (op?.startsWith('opt-')) return optimizationController.handleOp(op, button);
   if (op === 'confirm-auto') return toggleAutoStandUpNow(!state.recovery?.enabled);
   if (modeOperations.includes(op)) return modeController.operation(op);
   switch (op) {
@@ -3033,7 +3065,7 @@ document.addEventListener('click', event => {
   const method = event.target.closest('[data-control-method]');
   if (method && !method.disabled && method.dataset.controlMethod!==state.controlMethod) { modeController.select(1,method.dataset.controlMethod).catch(failure); return; }
   const close = event.target.closest('[data-close-dialog]'); if (close) { close.closest('dialog').close(); return; }
-  const nav = event.target.closest('[data-nav]'); if (nav) { event.preventDefault(); navigate(nav.dataset.nav, true, nav.dataset.settingsTab || nav.dataset.statusTab || nav.dataset.actionsTab); return; }
+  const nav = event.target.closest('[data-nav]'); if (nav) { event.preventDefault(); navigate(nav.dataset.nav, true, nav.dataset.settingsTab || nav.dataset.statusTab || nav.dataset.actionsTab || nav.dataset.optTab); return; }
   const select = event.target.closest('[data-select-robot]'); if (select) { selectRobot(select.dataset.selectRobot).catch(failure); return; }
   const filter = event.target.closest('[data-filter]'); if (filter) { state.actionFilter = filter.dataset.filter; render(); return; }
   const op = event.target.closest('[data-op]');
@@ -3251,20 +3283,20 @@ $('#connect-button').addEventListener('click', () => openConnections().catch(fai
 $('#demo-button')?.addEventListener('click', () => toggleDemo().catch(failure));
 $('#stop-button').addEventListener('click', stopAction);
 $('#help-button')?.addEventListener('click', () => $('#guide-dialog').showModal());
-// Color theme: Light Mode is the default; user choice is stored in localStorage.
+// Color theme: obsidian-navy dark mode is the default; user choice is stored in localStorage.
 function currentTheme() { return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'; }
 function syncThemeButton() {
   const mode = currentTheme(), next = mode === 'dark' ? 'light' : 'dark';
   const btn = $('#theme-button');
   if (btn) { btn.setAttribute('aria-label', `Switch to ${next} theme`); btn.setAttribute('aria-pressed', String(mode === 'dark')); }
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', mode === 'dark' ? '#0b0e13' : '#f5f7f9');
+  if (meta) meta.setAttribute('content', mode === 'dark' ? '#0d1117' : '#f5f7f9');
 }
 try {
   const saved = localStorage.getItem('rcsa-theme');
-  document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = saved === 'light' ? 'light' : 'dark';
 } catch {
-  document.documentElement.dataset.theme = 'light';
+  document.documentElement.dataset.theme = 'dark';
 }
 syncThemeButton();
 $('#theme-button').addEventListener('click', () => {
@@ -3312,6 +3344,7 @@ $('#discover-button').addEventListener('click', async () => {
 });
 document.addEventListener('input', event => {
   const target = event.target;
+  if (optimizationController.handleInput(target)) return;
   if (target.id === 'servo-target') { state.servoDraft = Number(target.value); $('#target-output').textContent = target.value; }
   if (target.dataset?.ikSpeedRange) {
     const dir = target.dataset.ikSpeedRange;
@@ -3523,6 +3556,7 @@ document.addEventListener('change', event => {
   if (event.target.id === 'camera-source') { state.camera = updateDraft(state.camera, 'backend', event.target.value); render(); }
   if (event.target.id === 'behavior-mode') { if (state.modeOwned) { toast('Stop the current behavior before choosing another.'); event.target.value = state.behaviorMode; } else state.behaviorMode = Number(event.target.value); }
   if (event.target.id === 'auto-standup') { toggleAutoStandUpNow(event.target.checked).catch(failure); }
+  optimizationController.handleChange(event.target).catch(failure);
 });
 document.addEventListener('submit', event => {
   const form = event.target; if (form.id === 'editor-form') return;
@@ -3565,6 +3599,7 @@ document.addEventListener('submit', event => {
 // Remember whether the Walking speed panel is open, so re-rendering keeps it open.
 document.addEventListener('toggle', event => {
   if (event.target.id === 'walking-speed-panel') state.joystickTiming.open = event.target.open;
+  optimizationController.handleToggle(event.target);
 }, true);
 window.addEventListener('popstate', () => { const route = routeFromPath(location.pathname); navigate(route.page, false, route.tab); });
 // Keyboard shortcuts. While Manual PC is started:
@@ -3694,7 +3729,7 @@ document.addEventListener('focusin', event => { if (event.target.closest('input,
 window.addEventListener('pagehide', () => {
   const token = heldMovement.token;
   if (token && !state.demo && state.robot) fetch(`/api/robots/${encodeURIComponent(state.robot.id)}/manual-movement`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: useContinuousIK() ? 'ik-stop' : 'stop', token }), keepalive: true }).catch(() => {});
-  releaseMovement(); stopVisionLoops(); stopHeartbeat(); clearInterval(telemetryTimer); clearInterval(registryTimer); clearInterval(calibrationTimer); clearInterval(joystickTimer); servoPoller.reset();
+  releaseMovement(); stopVisionLoops(); stopHeartbeat(); optimizationController.reset(); clearInterval(telemetryTimer); clearInterval(registryTimer); clearInterval(calibrationTimer); clearInterval(joystickTimer); servoPoller.reset();
   v2.dispose(); // stops V2 state/command polling (reads only)
 });
 

@@ -9,8 +9,8 @@ const definitions = require('../../backend/src/domain/commands/index.cjs');
 const { validateCommand } = require('../../backend/src/domain/validateCommand.cjs');
 const catalog = Object.entries(definitions).map(([method, details]) => ({ method, ...details }));
 
-test('all five active pages and legacy bookmarks resolve to a renderer', () => {
-  assert.equal(pages.length, 5);
+test('all six active pages and legacy bookmarks resolve to a renderer', () => {
+  assert.equal(pages.length, 6);
   assert.ok(!pages.some(page => page.id === 'overview'), 'Overview is no longer in the main navigation');
   assert.ok(!pages.some(page => page.id === 'sensors'), 'Sensors is no longer in the main navigation');
   for (const page of pages) {

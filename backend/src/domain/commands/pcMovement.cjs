@@ -81,7 +81,8 @@ module.exports = {
     category: "motion",
     parameters: [],
     resultFormat: "vendor-array",
-    notes: "Starts the continuous IK walk worker and moves from stand_slow into the walking crouch (~1 s) so Keep* commands begin immediately."
+    timeoutMs: 30000,
+    notes: "Starts the continuous IK walk worker and rebuilds/prepares continuous profiles so Keep* commands begin immediately."
   },
   IdleContinuousMovement: {
     category: "motion",
